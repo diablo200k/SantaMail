@@ -79,3 +79,5 @@ def deliver():
    for title,file in [('Certificat de sagesse','certificat.pdf'),('Carte de lutin','lutin.pdf')]:m.add_attachment(pdf(title,r['name']),maintype='application',subtype='pdf',filename=file)
    with smtplib.SMTP_SSL(os.environ['SMTP_HOST'],int(os.getenv('SMTP_PORT','465')),context=ssl.create_default_context()) as smtp:smtp.login(os.environ['SMTP_USER'],os.environ['SMTP_PASSWORD']);smtp.send_message(m)
    c.execute('UPDATE letters SET status="sent" WHERE id=?',(r['id'],));c.commit()
+
+# SantaMail application
