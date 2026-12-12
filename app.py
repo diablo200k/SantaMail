@@ -63,7 +63,7 @@ def track():
  with db() as c:r=c.execute('SELECT status FROM letters WHERE id=?',(request.form.get('code'),)).fetchone()
  return page('<section>{{status}}</section><a href="/">Retour</a>',status={'received':'📬 Reçue / Received','ready':'🎁 Préparée / Ready','sent':'✓ Envoyée / Sent'}.get(r['status'] if r else '', 'Code inconnu / Unknown code'))
 @app.get('/privacy')
-def privacy():return page('<section><h2>Confidentialité</h2><p>Le prénom, le courriel et la lettre servent à préparer et envoyer une réponse. La photo facultative sert uniquement à personnaliser la carte de lutin. Elle est réservée à l’administration et au destinataire du cadeau. Ne communiquez aucune donnée sensible. Un parent doit autoriser la transmission. Contact pour suppression : {{s.contact or 'Contact à configurer avant ouverture'}}</p></section>')
+def privacy():return page('<section><h2>Confidentialité</h2><p>Le prénom, le courriel et la lettre servent à préparer et envoyer une réponse. La photo facultative sert uniquement à personnaliser la carte de lutin. Elle est réservée à l’administration et au destinataire du cadeau. Ne communiquez aucune donnée sensible. Un parent doit autoriser la transmission. Contact pour suppression : {{s.contact or "Contact à configurer avant ouverture"}}</p></section>')
 @app.route('/admin',methods=['GET','POST'])
 def dashboard():
  if request.method=='POST':
