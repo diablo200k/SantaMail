@@ -7,6 +7,9 @@ from io import BytesIO
 from PIL import Image, ImageOps
 from reportlab.lib.utils import ImageReader
 from flask import send_file
+import time
+from collections import defaultdict
+attempts=defaultdict(list)
 app=Flask(__name__); app.secret_key=os.environ['SECRET_KEY']; app.config.update(SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Lax',SESSION_COOKIE_SECURE=os.getenv('HTTPS','1')=='1',MAX_CONTENT_LENGTH=3*1024*1024)
 DB=os.getenv('DB_PATH','santa.db')
 def db():
@@ -49,7 +52,7 @@ def home():
   code=secrets.token_urlsafe(24)
   with db() as c:c.execute('INSERT INTO letters(id,name,email,lang,body,created,photo) VALUES(?,?,?,?,?,?,?)',(code,name,email,lang,body,datetime.datetime.now(datetime.timezone.utc).isoformat(),photo))
   return page('<section><h2>✓ {{t[6]}}</h2><p>{{code}}</p><a href="/">SantaMail</a></section>',lang=lang,t=t,code=code)
- return page('''<h1>🎄 {{s.name}}</h1><p>{{t[0]}}</p><section><h2>Bienvenue au pôle Nord</h2><p id='countdown'></p><nav><a href='/village'>🏠 Village</a> · <a href='/avent'>🎁 Avent</a> · <a href='/sapin'>🎄 Sapin</a> · <a href='/traineau'>🦌 Traîneau</a></nav></section><script>function tick(){let d=new Date();let n=new Date(d.getFullYear(),11,25);if(d>n)n.setFullYear(n.getFullYear()+1);document.getElementById('countdown').textContent=Math.ceil((n-d)/86400000)+' jours avant Noël';}tick();</script><form method=get><select name=lang onchange="this.form.submit()">{% for l in allowed %}<option {% if l==lang %}selected{% endif %}>{{l}}</option>{% endfor %}</select></form>{% if s.open=='1' and s.maintenance!='1' %}<section><h2>{{t[0]}}</h2><form method=post enctype=multipart/form-data><input type=hidden name=csrf value="{{csrf}}"><input type=hidden name=lang value="{{lang}}"><label>{{t[1]}}<input name=name maxlength=80 required></label><label>{{t[2]}}<input type=email name=email required></label><label>{{t[3]}}<textarea name=body maxlength=5000 required></textarea></label><label><input type=checkbox name=consent required> {{t[7]}}</label><label>📷 Photo facultative / Optional photo<input type=file name=photo accept='image/jpeg,image/png,image/webp'></label><label><input type=checkbox name=photo_consent> Autorisation parentale pour la carte de lutin / Parent permission for elf card</label><button>{{t[4]}}</button></form></section>{% endif %}<section><h2>{{t[5]}}</h2><form action=/track method=post><input type=hidden name=csrf value="{{csrf}}"><input name=code placeholder="{{t[6]}}" required><button>{{t[5]}}</button></form></section><a href=/privacy>Confidentialité / Privacy</a>''',lang=lang,t=t,allowed=allowed)
+ return page('''<h1>🎄 {{s.name}}</h1><p>{{t[0]}}</p><section><h2>Bienvenue au pôle Nord</h2><p id='countdown'></p><nav><a href='/village'>🏠 Village</a> · <a href='/avent'>🎁 Avent</a> · <a href='/sapin'>🎄 Sapin</a> · <a href='/traineau'>🦌 Traîneau</a> · <a href='/jeux'>🎮 Jeux</a></nav></section><script>function tick(){let d=new Date();let n=new Date(d.getFullYear(),11,25);if(d>n)n.setFullYear(n.getFullYear()+1);document.getElementById('countdown').textContent=Math.ceil((n-d)/86400000)+' jours avant Noël';}tick();</script><form method=get><select name=lang onchange="this.form.submit()">{% for l in allowed %}<option {% if l==lang %}selected{% endif %}>{{l}}</option>{% endfor %}</select></form>{% if s.open=='1' and s.maintenance!='1' %}<section><h2>{{t[0]}}</h2><form method=post enctype=multipart/form-data><input type=hidden name=csrf value="{{csrf}}"><input type=hidden name=lang value="{{lang}}"><label>{{t[1]}}<input name=name maxlength=80 required></label><label>{{t[2]}}<input type=email name=email required></label><label>{{t[3]}}<textarea name=body maxlength=5000 required></textarea></label><label><input type=checkbox name=consent required> {{t[7]}}</label><label>📷 Photo facultative / Optional photo<input type=file name=photo accept='image/jpeg,image/png,image/webp'></label><label><input type=checkbox name=photo_consent> Autorisation parentale pour la carte de lutin / Parent permission for elf card</label><button>{{t[4]}}</button></form></section>{% endif %}<section><h2>{{t[5]}}</h2><form action=/track method=post><input type=hidden name=csrf value="{{csrf}}"><input name=code placeholder="{{t[6]}}" required><button>{{t[5]}}</button></form></section><a href=/privacy>Confidentialité / Privacy</a>''',lang=lang,t=t,allowed=allowed)
 @app.post('/track')
 def track():
  with db() as c:r=c.execute('SELECT status FROM letters WHERE id=?',(request.form.get('code'),)).fetchone()
@@ -59,7 +62,11 @@ def privacy():return page('<section><h2>Confidentialité</h2><p>Le prénom, le c
 @app.route('/admin',methods=['GET','POST'])
 def dashboard():
  if request.method=='POST':
-  if not check_password_hash(os.environ['ADMIN_PASSWORD_HASH'],request.form.get('password','')):abort(403)
+  now=time.monotonic(); key='admin'; attempts[key]=[t for t in attempts[key] if now-t<300]
+  if len(attempts[key])>=8:abort(429)
+  if not check_password_hash(os.environ['ADMIN_PASSWORD_HASH'],request.form.get('password','')):
+   attempts[key].append(now);abort(403)
+  attempts[key].clear()
   session.clear();session['admin']=True;return redirect('/admin')
  if not session.get('admin'):return page('<section><h2>Connexion admin</h2><form method=post><input type=hidden name=csrf value="{{csrf}}"><input type=password name=password required><button>Connexion</button></form></section>')
  with db() as c:rows=c.execute('SELECT * FROM letters ORDER BY created DESC').fetchall()
@@ -128,3 +135,6 @@ def security_headers(response):
  response.headers['Referrer-Policy']='no-referrer'
  if request.path.startswith('/admin'):response.headers['Cache-Control']='no-store'
  return response
+
+@app.get('/jeux')
+def jeux():return page("""<h1>Jeux des lutins</h1><section><h2>Attrape les étoiles</h2><p>Score : <b id="score">0</b></p><div style="height:180px;position:relative;background:#173c38;border-radius:12px"><button id="star" style="position:absolute;left:40%;top:40%" onclick="this.style.left=Math.random()*70+'%';this.style.top=Math.random()*65+'%';document.getElementById('score').textContent=++score">⭐</button></div><script>let score=0;</script></section><a href="/">Accueil</a>""")
