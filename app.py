@@ -1,0 +1,81 @@
+import os, sqlite3, secrets, hmac, datetime, smtplib, ssl
+from email.message import EmailMessage
+from flask import Flask, request, session, redirect, render_template_string, abort
+from werkzeug.security import check_password_hash
+from reportlab.pdfgen import canvas
+from io import BytesIO
+app=Flask(__name__); app.secret_key=os.environ['SECRET_KEY']; app.config.update(SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Lax',SESSION_COOKIE_SECURE=os.getenv('HTTPS','1')=='1',MAX_CONTENT_LENGTH=32768)
+DB=os.getenv('DB_PATH','santa.db')
+def db():
+ c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
+with db() as c:
+ c.executescript('CREATE TABLE IF NOT EXISTS letters(id TEXT PRIMARY KEY, name TEXT, email TEXT, lang TEXT, body TEXT, reply TEXT DEFAULT "", status TEXT DEFAULT "received", created TEXT); CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);')
+ for k,v in {'name':'SantaMail','slogan':'Écris ta lettre, la magie s’occupe du reste.','open':'1','maintenance':'0','delivery':'2026-12-25T07:00','contact':'','languages':'fr,en,es,de,it,pt,nl,pl,sv,ar,ja,zh'}.items(): c.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',(k,v))
+def settings():
+ with db() as c:return dict(c.execute('SELECT k,v FROM settings').fetchall())
+T={'fr':['Écrire au Père Noël','Prénom','E-mail du parent ou adulte','Ta lettre','Envoyer','Suivre ma lettre','Code de suivi','J’ai l’autorisation du parent si nécessaire.'],'en':['Write to Santa','First name','Parent or adult email','Your letter','Send','Track my letter','Tracking code','I have parental permission if needed.'],'es':['Escribe a Papá Noel','Nombre','Correo del adulto','Tu carta','Enviar','Seguir mi carta','Código','Tengo permiso parental si es necesario.'],'de':['Schreib dem Weihnachtsmann','Vorname','E-Mail eines Erwachsenen','Dein Brief','Senden','Brief verfolgen','Code','Ich habe die nötige Erlaubnis.'],'it':['Scrivi a Babbo Natale','Nome','Email di un adulto','La tua lettera','Invia','Segui la lettera','Codice','Ho il permesso necessario.'],'pt':['Escreve ao Pai Natal','Nome','Email de um adulto','A tua carta','Enviar','Seguir carta','Código','Tenho autorização parental se necessária.'],'nl':['Schrijf de kerstman','Voornaam','E-mail van volwassene','Je brief','Verstuur','Volg je brief','Code','Ik heb toestemming indien nodig.'],'pl':['Napisz do Mikołaja','Imię','Email dorosłego','Twój list','Wyślij','Śledź list','Kod','Mam wymaganą zgodę rodzica.'],'sv':['Skriv till tomten','Förnamn','Vuxens e-post','Ditt brev','Skicka','Följ brevet','Kod','Jag har tillstånd vid behov.'],'ar':['اكتب إلى سانتا','الاسم الأول','بريد ولي الأمر','رسالتك','إرسال','تتبع الرسالة','الرمز','لدي إذن ولي الأمر عند الحاجة.'],'ja':['サンタに手紙を書く','名前','保護者のメール','手紙','送信','手紙を追跡','追跡コード','必要な保護者の許可を得ています。'],'zh':['给圣诞老人写信','名字','家长电子邮箱','你的信','发送','追踪信件','追踪码','如有需要，我已获得家长许可。']}
+BASE='''<!doctype html><html lang="{{lang}}" dir="{{'rtl' if lang=='ar' else 'ltr'}}"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{{s.name}}</title><style>body{margin:0;background:radial-gradient(ellipse at top,#234b48,#101d30 70%);color:#fff5e1;font:17px system-ui;min-height:100vh}main{max-width:760px;margin:auto;padding:28px}header{display:flex;justify-content:space-between;align-items:center}h1{font: bold 48px Georgia;color:#f5d99a}section{background:#fff5e1;color:#30251e;padding:24px;border-radius:20px;margin:20px 0;box-shadow:0 12px 40px #0004}input,textarea,select,button{box-sizing:border-box;font:inherit;padding:12px;border:1px solid #b9a78d;border-radius:8px;max-width:100%}input:not([type=checkbox]),textarea{width:100%;margin:8px 0}textarea{min-height:120px}button{background:#781c29;color:white;cursor:pointer}a{color:inherit}small{opacity:.8}label{display:block;margin-top:8px}pre{white-space:pre-wrap} .snow{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(white 1px,transparent 2px);background-size:67px 89px;opacity:.2;animation:snow 12s linear infinite}@keyframes snow{to{background-position:0 178px}}@media(prefers-reduced-motion:reduce){.snow{animation:none}}</style><div class=snow></div><main><header><b>✉ {{s.name}}</b><a href="/admin">Admin</a></header>'''
+def page(content,**kw):return render_template_string(BASE+content+'</main></html>',s=settings(),lang=kw.pop('lang','fr'),csrf=token(),**kw)
+def token():
+ if 'csrf' not in session:session['csrf']=secrets.token_urlsafe(24)
+ return session['csrf']
+@app.before_request
+def protect():
+ if request.method=='POST' and not hmac.compare_digest(request.form.get('csrf',''),token()):abort(403)
+def admin():
+ if not session.get('admin'):abort(403)
+@app.route('/',methods=['GET','POST'])
+def home():
+ s=settings(); allowed=[x for x in s['languages'].split(',') if x in T] or ['fr']; lang=request.values.get('lang') or request.accept_languages.best_match(allowed) or allowed[0];lang=lang if lang in allowed else allowed[0]; t=T[lang]
+ if request.method=='POST':
+  if s['open']!='1' or s['maintenance']=='1':abort(403)
+  name=request.form.get('name','').strip(); email=request.form.get('email','').strip(); body=request.form.get('body','').strip()
+  if not (0<len(name)<=80 and '@' in email and len(email)<=254 and 0<len(body)<=5000 and request.form.get('consent')):abort(400)
+  code=secrets.token_urlsafe(24)
+  with db() as c:c.execute('INSERT INTO letters(id,name,email,lang,body,created) VALUES(?,?,?,?,?,?)',(code,name,email,lang,body,datetime.datetime.now(datetime.timezone.utc).isoformat()))
+  return page('<section><h2>✓ {{t[6]}}</h2><p>{{code}}</p><a href="/">SantaMail</a></section>',lang=lang,t=t,code=code)
+ return page('''<h1>🎄 {{s.name}}</h1><p>{{t[0]}}</p><form method=get><select name=lang onchange="this.form.submit()">{% for l in allowed %}<option {% if l==lang %}selected{% endif %}>{{l}}</option>{% endfor %}</select></form>{% if s.open=='1' and s.maintenance!='1' %}<section><h2>{{t[0]}}</h2><form method=post><input type=hidden name=csrf value="{{csrf}}"><input type=hidden name=lang value="{{lang}}"><label>{{t[1]}}<input name=name maxlength=80 required></label><label>{{t[2]}}<input type=email name=email required></label><label>{{t[3]}}<textarea name=body maxlength=5000 required></textarea></label><label><input type=checkbox name=consent required> {{t[7]}}</label><button>{{t[4]}}</button></form></section>{% endif %}<section><h2>{{t[5]}}</h2><form action=/track method=post><input type=hidden name=csrf value="{{csrf}}"><input name=code placeholder="{{t[6]}}" required><button>{{t[5]}}</button></form></section><a href=/privacy>Confidentialité / Privacy</a>''',lang=lang,t=t,allowed=allowed)
+@app.post('/track')
+def track():
+ with db() as c:r=c.execute('SELECT status FROM letters WHERE id=?',(request.form.get('code'),)).fetchone()
+ return page('<section>{{status}}</section><a href="/">Retour</a>',status={'received':'📬 Reçue / Received','ready':'🎁 Préparée / Ready','sent':'✓ Envoyée / Sent'}.get(r['status'] if r else '', 'Code inconnu / Unknown code'))
+@app.get('/privacy')
+def privacy():return page('<section><h2>Confidentialité</h2><p>Le prénom, le courriel et la lettre servent à préparer et envoyer une réponse. Ne communiquez aucune donnée sensible. Contact pour suppression : {{s.contact}}</p></section>')
+@app.route('/admin',methods=['GET','POST'])
+def dashboard():
+ if request.method=='POST':
+  if not check_password_hash(os.environ['ADMIN_PASSWORD_HASH'],request.form.get('password','')):abort(403)
+  session.clear();session['admin']=True;return redirect('/admin')
+ if not session.get('admin'):return page('<section><h2>Connexion admin</h2><form method=post><input type=hidden name=csrf value="{{csrf}}"><input type=password name=password required><button>Connexion</button></form></section>')
+ with db() as c:rows=c.execute('SELECT * FROM letters ORDER BY created DESC').fetchall()
+ return page('''<h1>Administration</h1><a href=/admin/settings>⚙ Paramètres</a> · {{rows|length}} lettres<form action=/logout method=post><input type=hidden name=csrf value="{{csrf}}"><button>Déconnexion</button></form>{% for r in rows %}<section><h2>{{r.name}} · {{r.lang}}</h2><p>{{r.email}} · {{r.status}}</p><pre>{{r.body}}</pre><form method=post action="/admin/letter/{{r.id}}"><input type=hidden name=csrf value="{{csrf}}"><textarea name=reply>{{r.reply}}</textarea><button name=action value=save>Enregistrer</button> <button name=action value=ready>Valider pour Noël</button> <button name=action value=delete>Supprimer</button></form></section>{% endfor %}''',rows=rows)
+@app.post('/logout')
+def logout():session.clear();return redirect('/')
+@app.post('/admin/letter/<id>')
+def letter(id):
+ admin(); action=request.form.get('action'); reply=request.form.get('reply','').strip()
+ with db() as c:
+  if action=='delete':c.execute('DELETE FROM letters WHERE id=?',(id,))
+  elif action in ('save','ready'):c.execute('UPDATE letters SET reply=?,status=? WHERE id=? AND status != "sent"',(reply,'ready' if action=='ready' and reply else 'received',id))
+ return redirect('/admin')
+@app.route('/admin/settings',methods=['GET','POST'])
+def config():
+ admin();s=settings()
+ if request.method=='POST':
+  with db() as c:
+   for k in s:
+    if k in request.form:c.execute('UPDATE settings SET v=? WHERE k=?',(request.form[k],k))
+  return redirect('/admin/settings')
+ return page('<section><h2>Paramètres</h2><form method=post><input type=hidden name=csrf value="{{csrf}}">{% for k,v in s.items() %}<label>{{k}}<input name="{{k}}" value="{{v}}"></label>{% endfor %}<button>Enregistrer</button></form></section><a href=/admin>Retour</a>')
+def pdf(title,name):
+ b=BytesIO();p=canvas.Canvas(b,pagesize=(595,420));p.setFillColorRGB(.47,.11,.16);p.rect(0,0,595,420,fill=1);p.setFillColorRGB(1,.9,.65);p.setFont('Helvetica-Bold',25);p.drawCentredString(297,320,title);p.setFont('Helvetica',20);p.drawCentredString(297,220,name);p.drawCentredString(297,120,'SantaMail — 2026');p.save();return b.getvalue()
+@app.cli.command('deliver')
+def deliver():
+ s=settings(); now=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+ if now<datetime.datetime.fromisoformat(s['delivery']):return
+ with db() as c:
+  for r in c.execute('SELECT * FROM letters WHERE status="ready"').fetchall():
+   m=EmailMessage();m['From']=os.environ['MAIL_FROM'];m['To']=r['email'];m['Subject']='SantaMail';m.set_content(r['reply']);
+   for title,file in [('Certificat de sagesse','certificat.pdf'),('Carte de lutin','lutin.pdf')]:m.add_attachment(pdf(title,r['name']),maintype='application',subtype='pdf',filename=file)
+   with smtplib.SMTP_SSL(os.environ['SMTP_HOST'],int(os.getenv('SMTP_PORT','465')),context=ssl.create_default_context()) as smtp:smtp.login(os.environ['SMTP_USER'],os.environ['SMTP_PASSWORD']);smtp.send_message(m)
+   c.execute('UPDATE letters SET status="sent" WHERE id=?',(r['id'],));c.commit()
