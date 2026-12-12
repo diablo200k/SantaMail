@@ -18,6 +18,14 @@ class Smoke(unittest.TestCase):
    with self.subTest(url=url):self.assertEqual(self.c.get(url).status_code,200)
   for lang in mod.T:
    self.assertEqual(self.c.get('/?lang='+lang).status_code,200)
+ def test_homepage_artwork(self):
+  response=self.c.get('/')
+  self.assertIn(b'/illustration',response.data)
+  response=self.c.get('/illustration')
+  self.assertEqual(response.status_code,200)
+  with Image.open(io.BytesIO(response.data)) as im:
+   self.assertGreater(im.width,500)
+   im.verify()
  def test_letter_flow(self):
   csrf=self.csrf()
   data={'name':'Test fictif','email':'parent@example.invalid','body':'Lettre de test','lang':'en','consent':'1','parent_confirm':'1','csrf':csrf}
