@@ -163,8 +163,30 @@ def hero_image():
  if not os.path.isfile(hero_path()):abort(404)
  return send_file(hero_path(),mimetype='image/jpeg',max_age=0)
 def pdf(title,name,photo=None):
- b=BytesIO();p=canvas.Canvas(b,pagesize=(595,420));p.setFillColorRGB(.47,.11,.16);p.rect(0,0,595,420,fill=1);p.setFillColorRGB(1,.9,.65);p.setFont('Helvetica-Bold',25);p.drawCentredString(297,320,title);p.setFont('Helvetica',20);p.drawCentredString(297,220,name);p.drawCentredString(297,65,'SantaMail — Pôle Nord');p.setStrokeColorRGB(.95,.8,.4);p.setLineWidth(3);p.rect(18,18,559,384);p.rect(26,26,543,368);p.drawCentredString(297,95,'Atelier officiel du Père Noël');
- if photo:p.drawImage(ImageReader(BytesIO(photo)),247,115,100,90,preserveAspectRatio=True,anchor='c',mask='auto')
+ b=BytesIO();p=canvas.Canvas(b,pagesize=(595,420))
+ elf='lutin' in title.lower()
+ p.setTitle(title)
+ p.setFillColorRGB(.08,.25,.19) if elf else p.setFillColorRGB(.97,.93,.82)
+ p.rect(0,0,595,420,fill=1,stroke=0)
+ p.setStrokeColorRGB(.72,.53,.21);p.setLineWidth(3)
+ p.roundRect(15,15,565,390,16,stroke=1,fill=0)
+ p.setLineWidth(.9);p.roundRect(24,24,547,372,12,stroke=1,fill=0)
+ p.setFillColorRGB(.83,.66,.29) if elf else p.setFillColorRGB(.45,.12,.17)
+ p.setFont('Helvetica-Bold',11);p.drawCentredString(297,365,'SANTAMAIL  •  ATELIER DU PÔLE NORD')
+ p.setFont('Times-Bold',30);p.drawCentredString(297,317,title)
+ for x in (45,550):
+  for y in (45,375):
+   p.setFillColorRGB(.72,.53,.21);p.circle(x,y,5,fill=1,stroke=0)
+ if photo:
+  p.setStrokeColorRGB(.72,.53,.21);p.roundRect(245,174,105,110,8,stroke=1,fill=0)
+  p.drawImage(ImageReader(BytesIO(photo)),250,179,95,100,preserveAspectRatio=True,anchor='c',mask='auto')
+ p.setFillColorRGB(.98,.91,.72) if elf else p.setFillColorRGB(.36,.1,.13)
+ p.setFont('Times-Bold',25)
+ while p.stringWidth(name,'Times-Bold',25)>500 and len(name)>1:name=name[:-1]
+ p.drawCentredString(297,145,name)
+ p.setFont('Helvetica',12);p.drawCentredString(297,115,'Merci de faire grandir la magie de Noël !')
+ p.setFont('Times-Italic',19);p.drawCentredString(297,76,'Le Père Noël')
+ p.setFont('Helvetica',10);p.drawCentredString(297,48,'Souvenir personnel • Noël '+str(datetime.date.today().year))
  p.save();return b.getvalue()
 @app.cli.command('deliver')
 def deliver():
