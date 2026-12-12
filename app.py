@@ -64,10 +64,29 @@ def home():
   session['last_letter']=time.time()
   return page('<section><h2>🎅 Lettre enregistrée !</h2><p>Une nouvelle boule rejoint le grand sapin. Conservez ce code privé pour suivre votre lettre.</p><h3>{{t[6]}}</h3><p style="overflow-wrap:anywhere;user-select:all">{{code}}</p><p>Les réponses par e-mail sont encore en préparation.</p><a href="/village">Explorer le village</a> · <a href="/">SantaMail</a></section>',lang=lang,t=t,code=code)
  return page('''{% if hero_exists %}<div class="cover"><img src="/illustration" alt="Bienvenue au Pôle Nord, Père Noël, lutins et village enneigé"><div class="cover-actions"><a class="cta" href="#letter">Écrire au Père Noël</a> <a class="cta" href="/village">Explorer le village</a></div></div>{% endif %}<div class="hero"><div><span class="eyebrow">✦ &nbsp; LA POSTE MAGIQUE DU PÔLE NORD &nbsp; ✦</span><h1>La magie commence<br>par une lettre.</h1><p>Un courrier, une boule de Noël. Ensemble, illuminons le grand sapin du Père Noël.</p><a class="cta" href="#letter">Écrire au Père Noël</a><p class="counter"><strong id="ornament-count">—</strong> boules offertes par les lettres</p></div><div class="tree-stage"><canvas id="grand-tree" aria-label="Grand sapin de Noël en trois dimensions"></canvas><p>Glisse pour faire tourner le sapin</p></div></div><script src="/static/tree.js" defer></script><section><h2>Bienvenue au pôle Nord</h2><p id='countdown'></p><nav><a href='/village'>🏠 Village</a> · <a href='/avent'>🎁 Avent</a> · <a href='/sapin'>🎄 Sapin</a> · <a href='/traineau'>🦌 Traîneau</a> · <a href='/jeux'>🎮 Jeux</a></nav></section><script>function tick(){let d=new Date();let n=new Date(d.getFullYear(),11,25);if(d>n)n.setFullYear(n.getFullYear()+1);document.getElementById('countdown').textContent=Math.ceil((n-d)/86400000)+' jours avant Noël';}tick();</script><form method=get><select name=lang onchange="this.form.submit()">{% for l in allowed %}<option {% if l==lang %}selected{% endif %}>{{l}}</option>{% endfor %}</select></form><div class="welcome"><div style="max-width:760px;margin:0 auto 30px"><figure style="margin:0"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Santa_Claus_for_Christmas.jpg" alt="Père Noël" referrerpolicy="no-referrer" loading="lazy" style="width:100%;max-height:420px;object-fit:contain;border-radius:20px"><figcaption><a href="https://commons.wikimedia.org/wiki/File:Santa_Claus_for_Christmas.jpg">Jon Sullivan — domaine public</a></figcaption></figure></div><span class="eyebrow">BIENVENUE DANS NOTRE UNIVERS</span><h2>Un Noël extraordinaire commence ici.</h2><p>SantaMail est une aventure gratuite pour toute la famille. Écris au Père Noël, participe au grand sapin collectif et découvre les secrets du village enchanté.</p><div class="discover-grid"><a href="/village"><span>🏘️</span><h3>Le village enchanté</h3><p>Explore les ateliers et les jeux.</p><b>Explorer →</b></a><a href="/livre"><span>📖</span><h3>Le Grand Livre</h3><p>Retrouve ta page avec ton code privé.</p><b>Ouvrir →</b></a><a href="/avent"><span>🎁</span><h3>Le calendrier de l’Avent</h3><p>Une petite surprise chaque jour.</p><b>Découvrir →</b></a></div></div><div class="welcome" style="padding:15px 0 35px"><figure style="margin:0"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Santa_Claus_and_Four_Reindeer.jpg" alt="Père Noël et ses rennes" referrerpolicy="no-referrer" loading="lazy" style="width:100%;max-height:420px;object-fit:contain;border-radius:20px"><figcaption><a href="https://commons.wikimedia.org/wiki/File:Santa_Claus_and_Four_Reindeer.jpg">Illustration de 1884 — domaine public</a></figcaption></figure><h2>Bienvenue chez le Père Noël</h2><p>Les lutins préparent les cadeaux et les rennes attendent leur grand voyage.</p><a class="cta" href="/rennes">Rencontrer les rennes</a> <a class="cta" href="/atelier">Visiter les lutins</a></div><div class="gift-preview"><div><span class="eyebrow">DES SOUVENIRS UNIQUES</span><h2>Deux cadeaux, rien que pour toi.</h2><p>Une carte de lutin honoraire et un certificat de sagesse personnalisés avec ton prénom et, si ton parent le souhaite, ta photo. L’expédition par e-mail est encore en préparation.</p><a class="cta" href="#letter">Préparer ma lettre</a></div><div class="gift-mock"><div class="certificate"><small>✦ PÔLE NORD ✦</small><h3>Certificat de sagesse</h3><span>★</span><p>Ton prénom</p><small>Noël 2026</small></div><div class="elfcard"><small>ATELIER DU PÔLE NORD</small><h3>Lutin honoraire</h3><span>✦</span><p>Ta carte personnelle</p></div></div></div><div class="journey"><span class="eyebrow">UNE TRADITION MAGIQUE</span><h2>De ton cœur jusqu’au Pôle Nord</h2><div class="steps"><article><i>01</i><h3>Écris ta lettre</h3><p>Confie tes rêves et tes souhaits au Père Noël.</p></article><article><i>02</i><h3>Illumine le sapin</h3><p>Chaque lettre ajoute une boule au grand sapin collectif.</p></article><article><i>03</i><h3>La surprise de Noël</h3><p>Une réponse et des cadeaux personnalisés sont prévus pour le 25 décembre.</p></article></div><a href="/presentation">Découvrir notre histoire →</a></div><div id=letter></div>{% if s.open=='1' and s.maintenance!='1' %}<section><p><strong>Information aux parents :</strong> les lettres sont ouvertes. L’envoi des réponses et cadeaux par e-mail est encore en préparation et ne peut pas être garanti. Une photo facultative peut être jointe avec votre autorisation pour les deux cadeaux privés. Utilisez un prénom ou un pseudonyme et une adresse e-mail parentale. Ne partagez pas d’adresse postale ni de données sensibles.</p><p><a href="/privacy">Confidentialité</a></p></section><section><h2>{{t[0]}}</h2><form method=post enctype=multipart/form-data><input type=hidden name=csrf value="{{csrf}}"><input type=hidden name=lang value="{{lang}}"><div hidden aria-hidden="true"><label>Website<input name=website tabindex="-1" autocomplete="off"></label></div><label>{{t[1]}}<input name=name maxlength=80 required></label><label>{{t[2]}}<input type=email name=email required></label><label>{{t[3]}}<textarea name=body maxlength=5000 required></textarea></label><label><input type=checkbox name=consent required> {{t[7]}}</label><label><input type=checkbox name=parent_confirm required> Je suis le parent ou responsable légal et j’accepte l’enregistrement de cette lettre.</label><label>Photo facultative pour les deux cadeaux<input type=file name=photo id="letter-photo" accept="image/jpeg,image/png,image/webp"><img id="photo-preview" alt="Aperçu privé de la photo" hidden style="max-width:180px;border-radius:12px"><script>document.getElementById("letter-photo").addEventListener("change",function(){let p=document.getElementById("photo-preview");if(p.dataset.url)URL.revokeObjectURL(p.dataset.url);let f=this.files[0];p.hidden=true;if(!f)return;if(f.size>2500000){this.value="";alert("Photo trop volumineuse (2,5 Mo maximum).");return}p.dataset.url=URL.createObjectURL(f);p.src=p.dataset.url;p.hidden=false;});</script></label><label><input type=checkbox name=photo_consent> J’autorise l’utilisation de cette photo uniquement pour la carte de lutin et le certificat personnalisés.</label><button>{{t[4]}}</button></form></section>{% else %}<section><h2>{{t[0]}}</h2><p>La poste du Père Noël se prépare. Les lettres ne sont pas encore ouvertes.</p></section>{% endif %}<section><h2>{{t[5]}}</h2><form action=/track method=post><input type=hidden name=csrf value="{{csrf}}"><input name=code placeholder="{{t[6]}}" required><button>{{t[5]}}</button></form></section><footer><strong>SantaMail · La poste magique</strong><p>Un projet indépendant pour faire vivre la magie de Noël.</p><a href=/presentation>À propos</a> · <a href=/faq>Questions fréquentes</a> · <a href=/privacy>Confidentialité</a> · <a href=/admin>Administration</a></footer>''',lang=lang,t=t,allowed=allowed,hero_exists=os.path.isfile(hero_path()))
+def delivery_due():
+ try:return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)>=datetime.datetime.fromisoformat(settings()['delivery'])
+ except (ValueError,TypeError):return False
 @app.post('/track')
 def track():
- with db() as c:r=c.execute('SELECT status FROM letters WHERE id=?',(request.form.get('code'),)).fetchone()
- return page('<section>{{status}}</section><a href="/">Retour</a>',status={'received':'📬 Reçue / Received','ready':'🎁 Préparée / Ready','sent':'✓ Envoyée / Sent'}.get(r['status'] if r else '', 'Code inconnu / Unknown code'))
+ code=request.form.get('code','')
+ with db() as c:r=c.execute('SELECT status FROM letters WHERE id=?',(code,)).fetchone()
+ available=bool(r and r['status'] in ('ready','sent') and delivery_due())
+ if available:session['gift_code']=code
+ else:session.pop('gift_code',None)
+ return page('<section>{{status}}{% if available %}<p><a class="cta" href="/cadeaux">Ouvrir mes cadeaux privés</a></p>{% endif %}</section><a href="/">Retour</a>',available=available,status={'received':'📬 Reçue / Received','ready':'🎁 Préparée / Ready','sent':'✓ Envoyée / Sent'}.get(r['status'] if r else '', 'Code inconnu / Unknown code'))
+@app.get('/cadeaux')
+def gifts():
+ if not delivery_due():abort(403)
+ with db() as c:r=c.execute('SELECT name,reply,status FROM letters WHERE id=?',(session.get('gift_code',''),)).fetchone()
+ if not r or r['status'] not in ('ready','sent'):abort(403)
+ return page('<section><h2>Joyeux Noël, {{r.name}} !</h2><pre>{{r.reply}}</pre><p><a href="/cadeaux/elf">Carte de lutin</a> · <a href="/cadeaux/certificate">Certificat</a></p></section>',r=r)
+@app.get('/cadeaux/<kind>')
+def family_gift(kind):
+ if kind not in ('elf','certificate') or not delivery_due():abort(403)
+ with db() as c:r=c.execute('SELECT * FROM letters WHERE id=?',(session.get('gift_code',''),)).fetchone()
+ if not r or r['status'] not in ('ready','sent'):abort(403)
+ return send_file(BytesIO(pdf('Carte de lutin honoraire' if kind=='elf' else 'Certificat de sagesse',r['name'],r['photo'])),mimetype='application/pdf',as_attachment=True,download_name=kind+'.pdf',max_age=0)
 @app.get('/privacy')
 def privacy():return page('<section><h2>Confidentialité</h2><p>Le prénom, le courriel et la lettre servent à préparer et envoyer une réponse. La photo facultative sert uniquement à personnaliser la carte de lutin et le certificat. L’adresse e-mail du parent est utilisée pour la réponse. Les photos ne sont pas publiées. Le parent peut demander l’accès, la rectification ou la suppression des données via le contact indiqué. Elle est réservée à l’administration et au destinataire du cadeau. Ne communiquez aucune donnée sensible. Un parent doit autoriser la transmission. Contact pour suppression : {{s.contact or "mhsssan63@gmail.com"}}</p></section>')
 @app.route('/admin',methods=['GET','POST'])
@@ -88,6 +107,18 @@ def dashboard():
  return page('''<h1>Administration</h1><a href=/admin/settings>⚙ Paramètres</a> · <a href=/admin/livre>Grand Livre</a> · <a href=/admin/statistiques>Statistiques</a> · {{total}} lettres · <a href=/admin/illustration>Image d’accueil</a><form action=/logout method=post><input type=hidden name=csrf value="{{csrf}}"><button>Déconnexion</button></form>{% for r in rows %}<section><h2>{{r.name}} · {{r.lang}}</h2><p>{{r.email}} · {{r.status}}</p><pre>{{r.body}}</pre>{% if r.photo %}<img src='/admin/photo/{{r.id}}' width='120' alt='Photo privée'>{% endif %}<p><a href='/admin/gift/{{r.id}}/elf'>Carte de lutin PDF</a> · <a href='/admin/gift/{{r.id}}/certificate'>Certificat PDF</a></p><form method=post action="/admin/letter/{{r.id}}"><input type=hidden name=csrf value="{{csrf}}"><textarea name=reply>{{r.reply}}</textarea><button name=action value=draft>Proposer une réponse</button> <button name=action value=save>Enregistrer</button> <button name=action value=ready>Valider pour Noël</button> <button name=action value=delete>Supprimer</button></form></section>{% endfor %}<p>Page {{p}} / {{pages}} {% if p>1 %}<a href="?p={{p-1}}">← Précédente</a>{% endif %} {% if p<pages %}<a href="?p={{p+1}}">Suivante →</a>{% endif %}</p>''',rows=rows,total=total,p=p,pages=pages)
 @app.post('/logout')
 def logout():session.clear();return redirect('/')
+DRAFTS={
+'en':'Dear {prenom},\nThank you for your lovely letter! Keep sharing kindness and Christmas joy. Merry Christmas! Santa Claus',
+'es':'Hola {prenom},\n¡Gracias por tu preciosa carta! Sigue compartiendo alegría y bondad. ¡Feliz Navidad! Papá Noel',
+'de':'Hallo {prenom},\nVielen Dank für deinen schönen Brief! Teile weiterhin Freude und Freundlichkeit. Frohe Weihnachten! Der Weihnachtsmann',
+'it':'Ciao {prenom},\nGrazie per la tua bellissima lettera! Continua a condividere gioia e gentilezza. Buon Natale! Babbo Natale',
+'pt':'Olá {prenom},\nObrigado pela tua linda carta! Continua a partilhar alegria e bondade. Feliz Natal! Pai Natal',
+'nl':'Hallo {prenom},\nBedankt voor je mooie brief! Blijf vreugde en vriendelijkheid delen. Vrolijk kerstfeest! De kerstman',
+'pl':'Cześć {prenom},\nDziękuję za piękny list! Dziel się radością i dobrocią. Wesołych Świąt! Święty Mikołaj',
+'sv':'Hej {prenom},\nTack för ditt fina brev! Fortsätt sprida glädje och vänlighet. God jul! Tomten',
+'ar':'عزيزي {prenom}،\nشكرا على رسالتك الجميلة. استمر في نشر الفرح واللطف. عيد ميلاد مجيد! سانتا',
+'ja':'{prenom}さんへ\nすてきなお手紙をありがとう。これからも優しさと喜びを分け合ってね。メリークリスマス！ サンタクロース',
+'zh':'亲爱的{prenom}，\n谢谢你寄来的美好信件！继续分享快乐和善意。圣诞快乐！圣诞老人'}
 @app.post('/admin/letter/<id>')
 def letter(id):
  admin(); action=request.form.get('action'); reply=request.form.get('reply','').strip()[:10000]
@@ -95,8 +126,9 @@ def letter(id):
   if action=='delete':c.execute('DELETE FROM letters WHERE id=?',(id,))
   elif action=='draft':
    row=c.execute('SELECT name,lang,reply FROM letters WHERE id=? AND status!="sent"',(id,)).fetchone()
-   if row and row['lang']=='fr' and not row['reply']:
-    draft=settings()['reply_template'].replace('{prenom}',row['name'])
+   if row and not row['reply']:
+    template=settings()['reply_template'] if row['lang']=='fr' else DRAFTS.get(row['lang'],DRAFTS['en'])
+    draft=template.replace('{prenom}',row['name'])
     c.execute('UPDATE letters SET reply=?,status="received" WHERE id=?',(draft,id))
   elif action in ('save','ready'):c.execute('UPDATE letters SET reply=?,status=? WHERE id=? AND status != "sent"',(reply,'ready' if action=='ready' and reply else 'received',id))
  return redirect('/admin')
@@ -137,12 +169,14 @@ def pdf(title,name,photo=None):
 @app.cli.command('deliver')
 def deliver():
  s=settings(); now=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
- if now<datetime.datetime.fromisoformat(s['delivery']):return
+ if not delivery_due():return
+ if not all(os.getenv(k) for k in ('MAIL_FROM','SMTP_HOST','SMTP_USER','SMTP_PASSWORD')):
+  print('Delivery disabled: SMTP configuration missing');return
  with db() as c:
   for r in c.execute('SELECT * FROM letters WHERE status="ready"').fetchall():
    m=EmailMessage();m['From']=os.environ['MAIL_FROM'];m['To']=r['email'];m['Subject']='SantaMail';m.set_content(r['reply']);
    for title,file in [('Certificat de sagesse','certificat.pdf'),('Carte de lutin','lutin.pdf')]:m.add_attachment(pdf(title,r['name'],r['photo']),maintype='application',subtype='pdf',filename=file)
-   with smtplib.SMTP_SSL(os.environ['SMTP_HOST'],int(os.getenv('SMTP_PORT','465')),context=ssl.create_default_context()) as smtp:smtp.login(os.environ['SMTP_USER'],os.environ['SMTP_PASSWORD']);smtp.send_message(m)
+   with smtplib.SMTP_SSL(os.environ['SMTP_HOST'],int(os.getenv('SMTP_PORT','465')),context=ssl.create_default_context(),timeout=20) as smtp:smtp.login(os.environ['SMTP_USER'],os.environ['SMTP_PASSWORD']);smtp.send_message(m)
    c.execute('UPDATE letters SET status="sent" WHERE id=?',(r['id'],));c.commit()
 
 # SantaMail application
@@ -174,7 +208,7 @@ def security_headers(response):
  response.headers['X-Content-Type-Options']='nosniff'
  response.headers['X-Frame-Options']='DENY'
  response.headers['Referrer-Policy']='no-referrer'
- if request.path.startswith('/admin') or request.path in ('/livre','/track','/cadeaux') or request.method=='POST':response.headers['Cache-Control']='no-store'
+ if request.path.startswith('/admin') or request.path in ('/livre','/track') or request.path.startswith('/cadeaux') or request.method=='POST':response.headers['Cache-Control']='no-store'
  response.headers['Permissions-Policy']='camera=(), microphone=(), geolocation=()'
  return response
 
