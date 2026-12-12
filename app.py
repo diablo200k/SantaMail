@@ -4,17 +4,22 @@ from flask import Flask, request, session, redirect, render_template_string, abo
 from werkzeug.security import check_password_hash
 from reportlab.pdfgen import canvas
 from io import BytesIO
-app=Flask(__name__); app.secret_key=os.environ['SECRET_KEY']; app.config.update(SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Lax',SESSION_COOKIE_SECURE=os.getenv('HTTPS','1')=='1',MAX_CONTENT_LENGTH=32768)
+from PIL import Image, ImageOps
+from reportlab.lib.utils import ImageReader
+from flask import send_file
+app=Flask(__name__); app.secret_key=os.environ['SECRET_KEY']; app.config.update(SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Lax',SESSION_COOKIE_SECURE=os.getenv('HTTPS','1')=='1',MAX_CONTENT_LENGTH=3*1024*1024)
 DB=os.getenv('DB_PATH','santa.db')
 def db():
  c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
 with db() as c:
  c.executescript('CREATE TABLE IF NOT EXISTS letters(id TEXT PRIMARY KEY, name TEXT, email TEXT, lang TEXT, body TEXT, reply TEXT DEFAULT "", status TEXT DEFAULT "received", created TEXT); CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);')
  for k,v in {'name':'SantaMail','slogan':'Écris ta lettre, la magie s’occupe du reste.','open':'1','maintenance':'0','delivery':'2026-12-25T07:00','contact':'','languages':'fr,en,es,de,it,pt,nl,pl,sv,ar,ja,zh'}.items(): c.execute('INSERT OR IGNORE INTO settings VALUES(?,?)',(k,v))
+with db() as c:
+ if 'photo' not in [r[1] for r in c.execute('PRAGMA table_info(letters)')]: c.execute('ALTER TABLE letters ADD COLUMN photo BLOB')
 def settings():
  with db() as c:return dict(c.execute('SELECT k,v FROM settings').fetchall())
 T={'fr':['Écrire au Père Noël','Prénom','E-mail du parent ou adulte','Ta lettre','Envoyer','Suivre ma lettre','Code de suivi','J’ai l’autorisation du parent si nécessaire.'],'en':['Write to Santa','First name','Parent or adult email','Your letter','Send','Track my letter','Tracking code','I have parental permission if needed.'],'es':['Escribe a Papá Noel','Nombre','Correo del adulto','Tu carta','Enviar','Seguir mi carta','Código','Tengo permiso parental si es necesario.'],'de':['Schreib dem Weihnachtsmann','Vorname','E-Mail eines Erwachsenen','Dein Brief','Senden','Brief verfolgen','Code','Ich habe die nötige Erlaubnis.'],'it':['Scrivi a Babbo Natale','Nome','Email di un adulto','La tua lettera','Invia','Segui la lettera','Codice','Ho il permesso necessario.'],'pt':['Escreve ao Pai Natal','Nome','Email de um adulto','A tua carta','Enviar','Seguir carta','Código','Tenho autorização parental se necessária.'],'nl':['Schrijf de kerstman','Voornaam','E-mail van volwassene','Je brief','Verstuur','Volg je brief','Code','Ik heb toestemming indien nodig.'],'pl':['Napisz do Mikołaja','Imię','Email dorosłego','Twój list','Wyślij','Śledź list','Kod','Mam wymaganą zgodę rodzica.'],'sv':['Skriv till tomten','Förnamn','Vuxens e-post','Ditt brev','Skicka','Följ brevet','Kod','Jag har tillstånd vid behov.'],'ar':['اكتب إلى سانتا','الاسم الأول','بريد ولي الأمر','رسالتك','إرسال','تتبع الرسالة','الرمز','لدي إذن ولي الأمر عند الحاجة.'],'ja':['サンタに手紙を書く','名前','保護者のメール','手紙','送信','手紙を追跡','追跡コード','必要な保護者の許可を得ています。'],'zh':['给圣诞老人写信','名字','家长电子邮箱','你的信','发送','追踪信件','追踪码','如有需要，我已获得家长许可。']}
-BASE='''<!doctype html><html lang="{{lang}}" dir="{{'rtl' if lang=='ar' else 'ltr'}}"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{{s.name}}</title><style>body{margin:0;background:radial-gradient(ellipse at top,#234b48,#101d30 70%);color:#fff5e1;font:17px system-ui;min-height:100vh}main{max-width:760px;margin:auto;padding:28px}header{display:flex;justify-content:space-between;align-items:center}h1{font: bold 48px Georgia;color:#f5d99a}section{background:#fff5e1;color:#30251e;padding:24px;border-radius:20px;margin:20px 0;box-shadow:0 12px 40px #0004}input,textarea,select,button{box-sizing:border-box;font:inherit;padding:12px;border:1px solid #b9a78d;border-radius:8px;max-width:100%}input:not([type=checkbox]),textarea{width:100%;margin:8px 0}textarea{min-height:120px}button{background:#781c29;color:white;cursor:pointer}a{color:inherit}small{opacity:.8}label{display:block;margin-top:8px}pre{white-space:pre-wrap} .snow{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(white 1px,transparent 2px);background-size:67px 89px;opacity:.2;animation:snow 12s linear infinite}@keyframes snow{to{background-position:0 178px}}@media(prefers-reduced-motion:reduce){.snow{animation:none}}</style><div class=snow></div><main><header><b>✉ {{s.name}}</b><a href="/admin">Admin</a></header>'''
+BASE='''<!doctype html><html lang="{{lang}}" dir="{{'rtl' if lang=='ar' else 'ltr'}}"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>{{s.name}}</title><style>body{margin:0;background:radial-gradient(ellipse at top,#234b48,#101d30 70%);color:#fff5e1;font:17px system-ui;min-height:100vh}main{max-width:760px;margin:auto;padding:28px}header{display:flex;justify-content:space-between;align-items:center}h1{font: bold 48px Georgia;color:#f5d99a}section{background:#fff5e1;color:#30251e;padding:24px;border-radius:20px;margin:20px 0;box-shadow:0 12px 40px #0004}input,textarea,select,button{box-sizing:border-box;font:inherit;padding:12px;border:1px solid #b9a78d;border-radius:8px;max-width:100%}input:not([type=checkbox]),textarea{width:100%;margin:8px 0}textarea{min-height:120px}button{background:#781c29;color:white;cursor:pointer}a{color:inherit}small{opacity:.8}label{display:block;margin-top:8px}pre{white-space:pre-wrap} .snow{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(white 1px,transparent 2px);background-size:67px 89px;opacity:.2;animation:snow 12s linear infinite}@keyframes snow{to{background-position:0 178px}}@media(prefers-reduced-motion:reduce){.snow{animation:none}}nav{display:flex;flex-wrap:wrap;gap:14px}nav a{background:#781c29;color:#fff5e1;padding:10px 14px;border-radius:20px;text-decoration:none}h1{text-shadow:0 4px 20px #0008}section{border:2px solid #d6b36a}button{border:1px solid #d6b36a}header{border-bottom:1px solid #d6b36a;padding-bottom:15px} </style><div class=snow></div><main><header><b>✉ {{s.name}}</b><a href="/admin">Admin</a></header>'''
 def page(content,**kw):return render_template_string(BASE+content+'</main></html>',s=settings(),lang=kw.pop('lang','fr'),csrf=token(),**kw)
 def token():
  if 'csrf' not in session:session['csrf']=secrets.token_urlsafe(24)
@@ -31,10 +36,20 @@ def home():
   if s['open']!='1' or s['maintenance']=='1':abort(403)
   name=request.form.get('name','').strip(); email=request.form.get('email','').strip(); body=request.form.get('body','').strip()
   if not (0<len(name)<=80 and '@' in email and len(email)<=254 and 0<len(body)<=5000 and request.form.get('consent')):abort(400)
+  photo=None
+  f=request.files.get('photo')
+  if f and f.filename:
+   if not request.form.get('photo_consent'):abort(400)
+   try:
+    Image.MAX_IMAGE_PIXELS=12000000
+    im=Image.open(f.stream)
+    if im.format not in ('JPEG','PNG','WEBP') or im.width*im.height>12000000:abort(400)
+    im=ImageOps.exif_transpose(im).convert('RGB');im.thumbnail((600,600));out=BytesIO();im.save(out,format='JPEG',quality=85);photo=out.getvalue()
+   except Exception:abort(400)
   code=secrets.token_urlsafe(24)
-  with db() as c:c.execute('INSERT INTO letters(id,name,email,lang,body,created) VALUES(?,?,?,?,?,?)',(code,name,email,lang,body,datetime.datetime.now(datetime.timezone.utc).isoformat()))
+  with db() as c:c.execute('INSERT INTO letters(id,name,email,lang,body,created,photo) VALUES(?,?,?,?,?,?,?)',(code,name,email,lang,body,datetime.datetime.now(datetime.timezone.utc).isoformat(),photo))
   return page('<section><h2>✓ {{t[6]}}</h2><p>{{code}}</p><a href="/">SantaMail</a></section>',lang=lang,t=t,code=code)
- return page('''<h1>🎄 {{s.name}}</h1><p>{{t[0]}}</p><section><h2>Bienvenue au pôle Nord</h2><p id='countdown'></p><nav><a href='/village'>🏠 Village</a> · <a href='/avent'>🎁 Avent</a> · <a href='/sapin'>🎄 Sapin</a> · <a href='/traineau'>🦌 Traîneau</a></nav></section><script>function tick(){let d=new Date();let n=new Date(d.getFullYear(),11,25);if(d>n)n.setFullYear(n.getFullYear()+1);document.getElementById('countdown').textContent=Math.ceil((n-d)/86400000)+' jours avant Noël';}tick();</script><form method=get><select name=lang onchange="this.form.submit()">{% for l in allowed %}<option {% if l==lang %}selected{% endif %}>{{l}}</option>{% endfor %}</select></form>{% if s.open=='1' and s.maintenance!='1' %}<section><h2>{{t[0]}}</h2><form method=post><input type=hidden name=csrf value="{{csrf}}"><input type=hidden name=lang value="{{lang}}"><label>{{t[1]}}<input name=name maxlength=80 required></label><label>{{t[2]}}<input type=email name=email required></label><label>{{t[3]}}<textarea name=body maxlength=5000 required></textarea></label><label><input type=checkbox name=consent required> {{t[7]}}</label><button>{{t[4]}}</button></form></section>{% endif %}<section><h2>{{t[5]}}</h2><form action=/track method=post><input type=hidden name=csrf value="{{csrf}}"><input name=code placeholder="{{t[6]}}" required><button>{{t[5]}}</button></form></section><a href=/privacy>Confidentialité / Privacy</a>''',lang=lang,t=t,allowed=allowed)
+ return page('''<h1>🎄 {{s.name}}</h1><p>{{t[0]}}</p><section><h2>Bienvenue au pôle Nord</h2><p id='countdown'></p><nav><a href='/village'>🏠 Village</a> · <a href='/avent'>🎁 Avent</a> · <a href='/sapin'>🎄 Sapin</a> · <a href='/traineau'>🦌 Traîneau</a></nav></section><script>function tick(){let d=new Date();let n=new Date(d.getFullYear(),11,25);if(d>n)n.setFullYear(n.getFullYear()+1);document.getElementById('countdown').textContent=Math.ceil((n-d)/86400000)+' jours avant Noël';}tick();</script><form method=get><select name=lang onchange="this.form.submit()">{% for l in allowed %}<option {% if l==lang %}selected{% endif %}>{{l}}</option>{% endfor %}</select></form>{% if s.open=='1' and s.maintenance!='1' %}<section><h2>{{t[0]}}</h2><form method=post enctype=multipart/form-data><input type=hidden name=csrf value="{{csrf}}"><input type=hidden name=lang value="{{lang}}"><label>{{t[1]}}<input name=name maxlength=80 required></label><label>{{t[2]}}<input type=email name=email required></label><label>{{t[3]}}<textarea name=body maxlength=5000 required></textarea></label><label><input type=checkbox name=consent required> {{t[7]}}</label><label>📷 Photo facultative / Optional photo<input type=file name=photo accept='image/jpeg,image/png,image/webp'></label><label><input type=checkbox name=photo_consent> Autorisation parentale pour la carte de lutin / Parent permission for elf card</label><button>{{t[4]}}</button></form></section>{% endif %}<section><h2>{{t[5]}}</h2><form action=/track method=post><input type=hidden name=csrf value="{{csrf}}"><input name=code placeholder="{{t[6]}}" required><button>{{t[5]}}</button></form></section><a href=/privacy>Confidentialité / Privacy</a>''',lang=lang,t=t,allowed=allowed)
 @app.post('/track')
 def track():
  with db() as c:r=c.execute('SELECT status FROM letters WHERE id=?',(request.form.get('code'),)).fetchone()
@@ -48,7 +63,7 @@ def dashboard():
   session.clear();session['admin']=True;return redirect('/admin')
  if not session.get('admin'):return page('<section><h2>Connexion admin</h2><form method=post><input type=hidden name=csrf value="{{csrf}}"><input type=password name=password required><button>Connexion</button></form></section>')
  with db() as c:rows=c.execute('SELECT * FROM letters ORDER BY created DESC').fetchall()
- return page('''<h1>Administration</h1><a href=/admin/settings>⚙ Paramètres</a> · {{rows|length}} lettres<form action=/logout method=post><input type=hidden name=csrf value="{{csrf}}"><button>Déconnexion</button></form>{% for r in rows %}<section><h2>{{r.name}} · {{r.lang}}</h2><p>{{r.email}} · {{r.status}}</p><pre>{{r.body}}</pre><form method=post action="/admin/letter/{{r.id}}"><input type=hidden name=csrf value="{{csrf}}"><textarea name=reply>{{r.reply}}</textarea><button name=action value=save>Enregistrer</button> <button name=action value=ready>Valider pour Noël</button> <button name=action value=delete>Supprimer</button></form></section>{% endfor %}''',rows=rows)
+ return page('''<h1>Administration</h1><a href=/admin/settings>⚙ Paramètres</a> · {{rows|length}} lettres<form action=/logout method=post><input type=hidden name=csrf value="{{csrf}}"><button>Déconnexion</button></form>{% for r in rows %}<section><h2>{{r.name}} · {{r.lang}}</h2><p>{{r.email}} · {{r.status}}</p><pre>{{r.body}}</pre>{% if r.photo %}<img src='/admin/photo/{{r.id}}' width='120' alt='Photo privée'>{% endif %}<p><a href='/admin/gift/{{r.id}}/elf'>Carte de lutin PDF</a> · <a href='/admin/gift/{{r.id}}/certificate'>Certificat PDF</a></p><form method=post action="/admin/letter/{{r.id}}"><input type=hidden name=csrf value="{{csrf}}"><textarea name=reply>{{r.reply}}</textarea><button name=action value=save>Enregistrer</button> <button name=action value=ready>Valider pour Noël</button> <button name=action value=delete>Supprimer</button></form></section>{% endfor %}''',rows=rows)
 @app.post('/logout')
 def logout():session.clear();return redirect('/')
 @app.post('/admin/letter/<id>')
@@ -67,8 +82,10 @@ def config():
     if k in request.form:c.execute('UPDATE settings SET v=? WHERE k=?',(request.form[k],k))
   return redirect('/admin/settings')
  return page('<section><h2>Paramètres</h2><form method=post><input type=hidden name=csrf value="{{csrf}}">{% for k,v in s.items() %}<label>{{k}}<input name="{{k}}" value="{{v}}"></label>{% endfor %}<button>Enregistrer</button></form></section><a href=/admin>Retour</a>')
-def pdf(title,name):
- b=BytesIO();p=canvas.Canvas(b,pagesize=(595,420));p.setFillColorRGB(.47,.11,.16);p.rect(0,0,595,420,fill=1);p.setFillColorRGB(1,.9,.65);p.setFont('Helvetica-Bold',25);p.drawCentredString(297,320,title);p.setFont('Helvetica',20);p.drawCentredString(297,220,name);p.drawCentredString(297,120,'SantaMail — 2026');p.save();return b.getvalue()
+def pdf(title,name,photo=None):
+ b=BytesIO();p=canvas.Canvas(b,pagesize=(595,420));p.setFillColorRGB(.47,.11,.16);p.rect(0,0,595,420,fill=1);p.setFillColorRGB(1,.9,.65);p.setFont('Helvetica-Bold',25);p.drawCentredString(297,320,title);p.setFont('Helvetica',20);p.drawCentredString(297,220,name);p.drawCentredString(297,65,'SantaMail — Pôle Nord');p.setStrokeColorRGB(.95,.8,.4);p.setLineWidth(3);p.rect(18,18,559,384);p.rect(26,26,543,368);p.drawCentredString(297,95,'Atelier officiel du Père Noël');
+ if photo:p.drawImage(ImageReader(BytesIO(photo)),247,115,100,90,preserveAspectRatio=True,anchor='c',mask='auto')
+ p.save();return b.getvalue()
 @app.cli.command('deliver')
 def deliver():
  s=settings(); now=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
@@ -76,7 +93,7 @@ def deliver():
  with db() as c:
   for r in c.execute('SELECT * FROM letters WHERE status="ready"').fetchall():
    m=EmailMessage();m['From']=os.environ['MAIL_FROM'];m['To']=r['email'];m['Subject']='SantaMail';m.set_content(r['reply']);
-   for title,file in [('Certificat de sagesse','certificat.pdf'),('Carte de lutin','lutin.pdf')]:m.add_attachment(pdf(title,r['name']),maintype='application',subtype='pdf',filename=file)
+   for title,file in [('Certificat de sagesse','certificat.pdf'),('Carte de lutin','lutin.pdf')]:m.add_attachment(pdf(title,r['name'],r['photo'] if file=='lutin.pdf' else None),maintype='application',subtype='pdf',filename=file)
    with smtplib.SMTP_SSL(os.environ['SMTP_HOST'],int(os.getenv('SMTP_PORT','465')),context=ssl.create_default_context()) as smtp:smtp.login(os.environ['SMTP_USER'],os.environ['SMTP_PASSWORD']);smtp.send_message(m)
    c.execute('UPDATE letters SET status="sent" WHERE id=?',(r['id'],));c.commit()
 
@@ -90,3 +107,24 @@ def avent():return page('<h1>Calendrier de l’Avent</h1><section>{% for n in ra
 def sapin():return page("""<h1>Sapin magique</h1><section><div id="tree" style="font-size:80px;text-align:center">🎄</div><div id="decor" style="font-size:30px;text-align:center"></div><button onclick="document.getElementById('decor').append('✨')">Étoile</button> <button onclick="document.getElementById('decor').append('🔴')">Boule</button> <button onclick="document.getElementById('decor').append('🎀')">Ruban</button> <button onclick="document.getElementById('decor').textContent=''">Recommencer</button><p>Décore ton sapin sans partager de données personnelles.</p></section>""")
 @app.get('/traineau')
 def traineau():return page('<h1>Traîneau du Père Noël</h1><section><h2>🦌 Pôle Nord</h2><p>Les rennes se préparent pour Noël !</p><p>Cette animation est une histoire imaginaire, pas une localisation réelle.</p></section>')
+
+@app.get('/admin/photo/<id>')
+def private_photo(id):
+ admin()
+ with db() as c:r=c.execute('SELECT photo FROM letters WHERE id=?',(id,)).fetchone()
+ if not r or not r['photo']:abort(404)
+ return send_file(BytesIO(r['photo']),mimetype='image/jpeg',max_age=0)
+@app.get('/admin/gift/<id>/<kind>')
+def private_gift(id,kind):
+ admin()
+ if kind not in ('elf','certificate'):abort(404)
+ with db() as c:r=c.execute('SELECT * FROM letters WHERE id=?',(id,)).fetchone()
+ if not r:abort(404)
+ return send_file(BytesIO(pdf('Carte de lutin honoraire' if kind=='elf' else 'Certificat de sagesse',r['name'],r['photo'] if kind=='elf' else None)),mimetype='application/pdf',as_attachment=True,download_name=kind+'.pdf',max_age=0)
+@app.after_request
+def security_headers(response):
+ response.headers['X-Content-Type-Options']='nosniff'
+ response.headers['X-Frame-Options']='DENY'
+ response.headers['Referrer-Policy']='no-referrer'
+ if request.path.startswith('/admin'):response.headers['Cache-Control']='no-store'
+ return response
