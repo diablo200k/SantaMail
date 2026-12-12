@@ -1,0 +1,1 @@
+(()=>{try{let p=location.pathname;if(p.startsWith('/admin'))return;let a=JSON.parse(localStorage.getItem('santa-visits')||'[]');if(!a.includes(p)){a.push(p);localStorage.setItem('santa-visits',JSON.stringify(a))}}catch{}})();
